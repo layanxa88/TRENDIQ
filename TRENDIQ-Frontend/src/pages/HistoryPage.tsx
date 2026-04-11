@@ -2,21 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Search, Users, Check, X, Calendar, Play, FileText, RefreshCw, Trash2, Loader2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../contexts/LanguageContext'
-
-const API = 'http://localhost:4000/api/v1'
-const authHeaders = () => ({
-  Authorization: `Bearer ${localStorage.getItem('token')}`,
-  'Content-Type': 'application/json',
-})
-
-interface Task {
-  id: string
-  title: string
-  status: string
-  priority: string
-  dueDate: string | null
-  assigneeName: string | null
-}
+import { meetingsApi } from '../services/api'
 
 interface MeetingListItem {
   id: string
@@ -27,9 +13,18 @@ interface MeetingListItem {
   expiryDate: string | null
   status: string
   createdAt: string
-  _count: { tasks: number }
-  summary: { id: string } | null
-  transcript: { id: string } | null
+  _count?: { tasks: number }
+  summary?: { id: string } | null
+  transcript?: { id: string } | null
+}
+
+interface Task {
+  id: string
+  title: string
+  status: string
+  priority: string
+  dueDate: string | null
+  assigneeName: string | null
 }
 
 interface MeetingDetail {
@@ -72,13 +67,13 @@ const HistoryPage: React.FC = () => {
   const fetchMeetings = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch(`${API}/meetings`, { headers: authHeaders() })
-      const json = await res.json()
-      if (json.success) setMeetings(json.data)
-    } catch (err) {
+      const data = await meetingsApi.list()
+      setMeetings(data as MeetingListItem[])
+    } catch (err: any) {
       console.error('Failed to fetch meetings:', err)
+    } finally {
+      setLoading(false)
     }
-    finally { setLoading(false) }
   }, [])
 
   useEffect(() => { fetchMeetings() }, [fetchMeetings])
@@ -86,11 +81,13 @@ const HistoryPage: React.FC = () => {
   const fetchDetail = async (id: string) => {
     setDetailLoading(true)
     try {
-      const res = await fetch(`${API}/meetings/${id}`, { headers: authHeaders() })
-      const json = await res.json()
-      if (json.success) setDetail(json.data)
-    } catch { /* */ }
-    finally { setDetailLoading(false) }
+      const data = await meetingsApi.getById(id)
+      setDetail(data as unknown as MeetingDetail)
+    } catch (err: any) {
+      console.error('Failed to fetch meeting detail:', err)
+    } finally {
+      setDetailLoading(false)
+    }
   }
 
   const handleRowClick = (id: string) => {
@@ -106,13 +103,12 @@ const HistoryPage: React.FC = () => {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this meeting?')) return
     try {
-      const res = await fetch(`${API}/meetings/${id}`, { method: 'DELETE', headers: authHeaders() })
-      const json = await res.json()
-      if (json.success) {
-        if (selectedMeetingId === id) { setSelectedMeetingId(null); setDetail(null) }
-        fetchMeetings()
-      }
-    } catch { /* */ }
+      await meetingsApi.delete(id)
+      if (selectedMeetingId === id) { setSelectedMeetingId(null); setDetail(null) }
+      fetchMeetings()
+    } catch (err: any) {
+      console.error('Failed to delete meeting:', err)
+    }
   }
 
   const filtered = meetings.filter((m) => {
@@ -130,7 +126,7 @@ const HistoryPage: React.FC = () => {
     return matchSearch && matchStatus && matchExpiry
   })
 
-  const totalTasks = meetings.reduce((sum, m) => sum + m._count.tasks, 0)
+  const totalTasks = meetings.reduce((sum, m) => sum + (m._count?.tasks || 0), 0)
 
   if (loading) {
     console.log('[HistoryPage] Loading state - showing loader')

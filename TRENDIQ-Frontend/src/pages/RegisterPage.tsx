@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { authApi } from '../services/api'
+import { useUser } from '../contexts/UserContext'
 
 const RegisterPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false)
@@ -10,6 +12,7 @@ const RegisterPage: React.FC = () => {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { setUser } = useUser()
 
   const handleRegister = async () => {
     if (!name.trim()) { setError('Please enter your full name'); return }
@@ -19,23 +22,19 @@ const RegisterPage: React.FC = () => {
     setError('')
     setLoading(true)
     try {
-      const res = await fetch('http://localhost:4000/api/v1/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+      const data = await authApi.register(name, email, password)
+      const { token, user } = data
+      localStorage.setItem('token', token)
+      localStorage.setItem('user', JSON.stringify(user))
+      setUser({
+        ...user,
+        role: user.role as 'ADMIN' | 'USER' | 'SUPER_ADMIN',
+        initials: user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2),
+        plan: 'Pro Plan',
       })
-      const data = await res.json()
-      const token = data?.data?.token
-      const user = data?.data?.user
-      if (data.success && token) {
-        localStorage.setItem('token', token)
-        localStorage.setItem('user', JSON.stringify(user || {}))
-        navigate('/setup')
-      } else {
-        setError(data.message || 'Registration failed')
-      }
-    } catch {
-      setError('Cannot connect to server. Make sure the backend is running.')
+      navigate('/setup')
+    } catch (err: any) {
+      setError(err.message || 'Cannot connect to server. Make sure the backend is running.')
     } finally {
       setLoading(false)
     }

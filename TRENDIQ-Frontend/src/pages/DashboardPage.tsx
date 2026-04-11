@@ -6,13 +6,9 @@ import {
   isFileTypeSupported,
   isValidLink,
 } from '../services/meetingUploadService'
+import { meetingsApi, Meeting } from '../services/api'
 import { useLanguage } from '../contexts/LanguageContext'
-
-const API = 'http://localhost:4000/api/v1'
-const authHeaders = () => ({
-  Authorization: `Bearer ${localStorage.getItem('token')}`,
-  'Content-Type': 'application/json',
-})
+import { useUser } from '../contexts/UserContext'
 
 interface MeetingItem {
   id: string
@@ -30,7 +26,7 @@ const DashboardPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [meetings, setMeetings] = useState<MeetingItem[]>([])
   const [loading, setLoading] = useState(true)
-  const user = JSON.parse(localStorage.getItem('user') || '{}')
+  const { user } = useUser()
 
   // ── Upload state ──
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -50,11 +46,13 @@ const DashboardPage: React.FC = () => {
   useEffect(() => {
     const fetchMeetings = async () => {
       try {
-        const res = await fetch(`${API}/meetings`, { headers: authHeaders() })
-        const json = await res.json()
-        if (json.success) setMeetings(json.data)
-      } catch { /* */ }
-      finally { setLoading(false) }
+        const data = await meetingsApi.list()
+        setMeetings(data as MeetingItem[])
+      } catch (err: any) {
+        setError(err.message || 'Failed to fetch meetings')
+      } finally {
+        setLoading(false)
+      }
     }
     fetchMeetings()
   }, [])

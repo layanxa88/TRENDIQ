@@ -1,4 +1,6 @@
-const API = 'http://localhost:4000/api/v1'
+import { API_BASE_URL } from './api'
+
+const API = API_BASE_URL
 
 function getToken(): string {
   return localStorage.getItem('token') || ''
